@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub — Fees</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>💰 <span>Fee</span> Management</h2>
+                    <p>Track payments, dues & financial records</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="openAddFeeModal()">+ Add Fee</button>
+                </div>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card green">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-label">Total Collected</div>
+                            <div class="stat-value" id="fee-collected">—</div>
+                        </div>
+                        <div class="stat-icon">✅</div>
+                    </div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-label">Pending Dues</div>
+                            <div class="stat-value" id="fee-pending">—</div>
+                        </div>
+                        <div class="stat-icon">⏳</div>
+                    </div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-label">Overdue Count</div>
+                            <div class="stat-value" id="fee-overdue">—</div>
+                        </div>
+                        <div class="stat-icon">⚠️</div>
+                    </div>
+                </div>
+            </div>
+            <div class="filter-bar">
+                <span class="filter-chip active" onclick="filterFees(this,'')">All</span>
+                <span class="filter-chip" onclick="filterFees(this,'Paid')">✅ Paid</span>
+                <span class="filter-chip" onclick="filterFees(this,'Pending')">⏳ Pending</span>
+                <span class="filter-chip" onclick="filterFees(this,'Overdue')">⚠️ Overdue</span>
+            </div>
+            <div class="glass-card">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Fee Type</th>
+                                <th>Amount</th>
+                                <th>Due Date</th>
+                                <th>Paid Date</th>
+                                <th>Method</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fees-table">
+                            <tr>
+                                <td colspan="8">
+                                    <div class="loading">
+                                        <div class="spinner"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="fee-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Add New Fee</h3><button class="modal-close" onclick="closeModal('fee-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="fee-form">
+                    <div class="form-group"><label>Student</label><select class="form-control" id="ff-student"
+                            required></select></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Fee Type</label><select class="form-control" id="ff-type"
+                                required>
+                                <option value="Hostel Rent">Hostel Rent</option>
+                                <option value="Mess Fee">Mess Fee</option>
+                                <option value="Maintenance">Maintenance</option>
+                                <option value="Security Deposit">Security Deposit</option>
+                                <option value="Fine">Fine</option>
+                            </select></div>
+                        <div class="form-group"><label>Amount (₹)</label><input type="number" class="form-control"
+                                id="ff-amount" min="1" required></div>
+                    </div>
+                    <div class="form-group"><label>Due Date</label><input type="date" class="form-control" id="ff-due"
+                            required></div>
+                </form>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost"
+                    onclick="closeModal('fee-modal')">Cancel</button><button class="btn btn-primary"
+                    onclick="saveFee()">Add Fee</button></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="pay-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Record Payment</h3><button class="modal-close" onclick="closeModal('pay-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="pay-form"><input type="hidden" id="pay-fee-id">
+                    <div class="form-group"><label>Payment Method</label><select class="form-control" id="pay-method"
+                            required>
+                            <option value="UPI">UPI</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select></div>
+                    <div class="form-group"><label>Transaction ID</label><input type="text" class="form-control"
+                            id="pay-txn" placeholder="Optional"></div>
+                </form>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost"
+                    onclick="closeModal('pay-modal')">Cancel</button><button class="btn btn-success"
+                    onclick="payFee()">💳 Confirm</button></div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+    <script>
+        initSidebar('fees');
+        let currentFeeFilter = '';
+
+        function filterFees(el, s) {
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            currentFeeFilter = s;
+            loadFees();
+        }
+
+        async function loadFees() {
+            let url = '/api/fees?';
+            if (currentFeeFilter) url += `status=${currentFeeFilter}&`;
+            try {
+                const fees = await api(url);
+                let collected = 0, pending = 0, overdueCount = 0;
+                fees.forEach(f => { if (f.status === 'Paid') collected += f.amount; else { pending += f.amount; if (f.status === 'Overdue') overdueCount++; } });
+                if (!currentFeeFilter) {
+                    document.getElementById('fee-collected').textContent = formatCurrency(collected);
+                    document.getElementById('fee-pending').textContent = formatCurrency(pending);
+                    document.getElementById('fee-overdue').textContent = overdueCount;
+                }
+                const tbody = document.getElementById('fees-table');
+                if (!fees.length) { tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">💰</div><p>No records</p></div></td></tr>'; return; }
+                tbody.innerHTML = fees.map(f => `<tr>
+          <td><strong>${f.student_name}</strong></td>
+          <td>${f.fee_type}</td><td class="font-bold">${formatCurrency(f.amount)}</td>
+          <td>${formatDate(f.due_date)}</td><td>${f.paid_date ? formatDate(f.paid_date) : '—'}</td>
+          <td>${f.payment_method || '—'}</td><td>${getStatusBadge(f.status)}</td>
+          <td><div class="flex gap-1">${f.status !== 'Paid' ? `<button class="btn btn-success btn-sm" onclick="openPayModal(${f.id})">💳</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="deleteFee(${f.id})">🗑️</button></div></td>
+        </tr>`).join('');
+            } catch (err) { }
+        }
+
+        async function openAddFeeModal() {
+            const students = await api('/api/students?status=Active');
+            const sel = document.getElementById('ff-student');
+            sel.innerHTML = '<option value="">Select Student</option>';
+            students.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.name}</option>`);
+            document.getElementById('fee-form').reset();
+            openModal('fee-modal');
+        }
+
+        async function saveFee() {
+            const data = { student_id: +document.getElementById('ff-student').value, fee_type: document.getElementById('ff-type').value, amount: +document.getElementById('ff-amount').value, due_date: document.getElementById('ff-due').value };
+            if (!data.student_id || !data.amount || !data.due_date) { showToast('Fill all fields', 'error'); return; }
+            await api('/api/fees', { method: 'POST', body: data });
+            showToast('Fee added', 'success'); closeModal('fee-modal'); loadFees();
+        }
+
+        function openPayModal(id) { document.getElementById('pay-fee-id').value = id; document.getElementById('pay-form').reset(); openModal('pay-modal'); }
+
+        async function payFee() {
+            const id = document.getElementById('pay-fee-id').value;
+            await api(`/api/fees/${id}/pay`, { method: 'PUT', body: { payment_method: document.getElementById('pay-method').value, transaction_id: document.getElementById('pay-txn').value } });
+            showToast('Payment recorded ✅', 'success'); closeModal('pay-modal'); loadFees();
+        }
+
+        async function deleteFee(id) { if (!confirm('Delete?')) return; await api(`/api/fees/${id}`, { method: 'DELETE' }); showToast('Deleted', 'success'); loadFees(); }
+
+        loadFees();
+    </script>
+</body>
+
+</html>

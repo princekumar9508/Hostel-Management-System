@@ -1,0 +1,4 @@
+node_modules/
+hostel.db
+hostel.db-shm
+hostel.db-wal

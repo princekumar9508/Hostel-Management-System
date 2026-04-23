@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="HostelHub - Student Management">
+    <title>HostelHub — Students</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+                    <h2>👨‍🎓 <span>Student</span> Management</h2>
+                    <p>Manage student records, room allocations & information</p>
+                </div>
+                <div class="header-actions">
+                    <div class="search-box">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" class="form-control" id="search-input" placeholder="Search students..."
+                            oninput="loadStudents()">
+                    </div>
+                    <button class="btn btn-primary" onclick="openAddModal()">+ Add Student</button>
+                </div>
+            </div>
+
+            <!-- Filter -->
+            <div class="filter-bar">
+                <span class="filter-chip active" onclick="filterStatus(this, '')">All</span>
+                <span class="filter-chip" onclick="filterStatus(this, 'Active')">Active</span>
+                <span class="filter-chip" onclick="filterStatus(this, 'Inactive')">Inactive</span>
+                <span class="filter-chip" onclick="filterStatus(this, 'Graduated')">Graduated</span>
+            </div>
+
+            <!-- Students Table -->
+            <div class="glass-card">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Course</th>
+                                <th>Year</th>
+                                <th>Room</th>
+                                <th>Hostel</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-table">
+                            <tr>
+                                <td colspan="8">
+                                    <div class="loading">
+                                        <div class="spinner"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add/Edit Student Modal -->
+    <div class="modal-overlay" id="student-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Add New Student</h3>
+                <button class="modal-close" onclick="closeModal('student-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="student-form">
+                    <input type="hidden" id="edit-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" class="form-control" id="f-name" required
+                                placeholder="e.g. Aarav Sharma">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" class="form-control" id="f-email" required
+                                placeholder="e.g. aarav@email.com">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Phone (10 digits)</label>
+                            <input type="text" class="form-control" id="f-phone" required maxlength="10"
+                                placeholder="e.g. 9000000001">
+                        </div>
+                        <div class="form-group">
+                            <label>Gender</label>
+                            <select class="form-control" id="f-gender" required>
+                                <option value="">Select Gender</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Age</label>
+                            <input type="number" class="form-control" id="f-age" min="16" max="30" required
+                                placeholder="16-30">
+                        </div>
+                        <div class="form-group">
+                            <label>Course</label>
+                            <input type="text" class="form-control" id="f-course" required
+                                placeholder="e.g. B.Tech CSE">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Year</label>
+                            <select class="form-control" id="f-year" required>
+                                <option value="1">1st Year</option>
+                                <option value="2">2nd Year</option>
+                                <option value="3">3rd Year</option>
+                                <option value="4">4th Year</option>
+                                <option value="5">5th Year</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Room</label>
+                            <select class="form-control" id="f-room">
+                                <option value="">No Room Assigned</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Guardian Name</label>
+                            <input type="text" class="form-control" id="f-guardian" required
+                                placeholder="e.g. Ramesh Sharma">
+                        </div>
+                        <div class="form-group">
+                            <label>Guardian Phone</label>
+                            <input type="text" class="form-control" id="f-guardian-phone" required maxlength="10"
+                                placeholder="e.g. 9100000001">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Address</label>
+                        <input type="text" class="form-control" id="f-address" required placeholder="e.g. Delhi, India">
+                    </div>
+                    <div class="form-group" id="status-group" style="display:none;">
+                        <label>Status</label>
+                        <select class="form-control" id="f-status">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="Graduated">Graduated</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('student-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveStudent()">Save Student</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+    <script>
+        initSidebar('students');
+
+        let currentFilter = '';
+
+        function filterStatus(el, status) {
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            currentFilter = status;
+            loadStudents();
+        }
+
+        async function loadStudents() {
+            const search = document.getElementById('search-input').value;
+            let url = '/api/students?';
+            if (search) url += `search=${encodeURIComponent(search)}&`;
+            if (currentFilter) url += `status=${currentFilter}&`;
+
+            try {
+                const students = await api(url);
+                const tbody = document.getElementById('students-table');
+
+                if (students.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">👨‍🎓</div><p>No students found</p></div></td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = students.map(s => `
+          <tr>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.email}</td>
+            <td>${s.course}</td>
+            <td>${s.year}</td>
+            <td>${s.room_number ? `${s.room_number} (${s.room_type})` : '<span class="text-muted">Unassigned</span>'}</td>
+            <td>${s.hostel_name || '<span class="text-muted">—</span>'}</td>
+            <td>${getStatusBadge(s.student_status)}</td>
+            <td>
+              <div class="flex gap-1">
+                <button class="btn btn-ghost btn-sm" onclick="editStudent(${s.id})" title="Edit">✏️</button>
+                <button class="btn btn-ghost btn-sm" onclick="deleteStudent(${s.id}, '${s.name}')" title="Delete">🗑️</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadAvailableRooms() {
+            try {
+                const rooms = await api('/api/rooms?status=Available');
+                const select = document.getElementById('f-room');
+                select.innerHTML = '<option value="">No Room Assigned</option>';
+                rooms.forEach(r => {
+                    select.innerHTML += `<option value="${r.id}">${r.hostel_name} - Room ${r.room_number} (${r.room_type}, ${r.available_beds} beds free, ₹${r.rent_per_month}/mo)</option>`;
+                });
+            } catch (err) { }
+        }
+
+        function openAddModal() {
+            document.getElementById('modal-title').textContent = 'Add New Student';
+            document.getElementById('student-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('status-group').style.display = 'none';
+            loadAvailableRooms();
+            openModal('student-modal');
+        }
+
+        async function editStudent(id) {
+            try {
+                const s = await api(`/api/students/${id}`);
+                document.getElementById('modal-title').textContent = 'Edit Student';
+                document.getElementById('edit-id').value = s.id;
+                document.getElementById('f-name').value = s.name;
+                document.getElementById('f-email').value = s.email;
+                document.getElementById('f-phone').value = s.phone;
+                document.getElementById('f-gender').value = s.gender;
+                document.getElementById('f-age').value = s.age;
+                document.getElementById('f-course').value = s.course;
+                document.getElementById('f-year').value = s.year;
+                document.getElementById('f-guardian').value = s.guardian_name;
+                document.getElementById('f-guardian-phone').value = s.guardian_phone;
+                document.getElementById('f-address').value = s.address;
+                document.getElementById('f-status').value = s.student_status;
+                document.getElementById('status-group').style.display = 'block';
+                await loadAvailableRooms();
+                // Add current room to options if it has one
+                const roomSelect = document.getElementById('f-room');
+                if (s.room_number) {
+                    const currentRoomOption = document.createElement('option');
+                    // We need the room_id from the original student data
+                    const allRooms = await api('/api/rooms');
+                    const currentRoom = allRooms.find(r => r.room_number === s.room_number && r.hostel_name === s.hostel_name);
+                    if (currentRoom) {
+                        const exists = Array.from(roomSelect.options).some(o => o.value == currentRoom.id);
+                        if (!exists) {
+                            roomSelect.innerHTML += `<option value="${currentRoom.id}">${s.hostel_name} - Room ${s.room_number} (Current)</option>`;
+                        }
+                        roomSelect.value = currentRoom.id;
+                    }
+                }
+                openModal('student-modal');
+            } catch (err) { }
+        }
+
+        async function saveStudent() {
+            const id = document.getElementById('edit-id').value;
+            const data = {
+                name: document.getElementById('f-name').value,
+                email: document.getElementById('f-email').value,
+                phone: document.getElementById('f-phone').value,
+                gender: document.getElementById('f-gender').value,
+                age: parseInt(document.getElementById('f-age').value),
+                course: document.getElementById('f-course').value,
+                year: parseInt(document.getElementById('f-year').value),
+                room_id: document.getElementById('f-room').value || null,
+                guardian_name: document.getElementById('f-guardian').value,
+                guardian_phone: document.getElementById('f-guardian-phone').value,
+                address: document.getElementById('f-address').value,
+            };
+
+            if (id) data.status = document.getElementById('f-status').value;
+
+            if (!data.name || !data.email || !data.phone || !data.gender || !data.course || !data.guardian_name || !data.guardian_phone || !data.address) {
+                showToast('Please fill all required fields', 'error');
+                return;
+            }
+
+            try {
+                if (id) {
+                    await api(`/api/students/${id}`, { method: 'PUT', body: data });
+                    showToast('Student updated successfully', 'success');
+                } else {
+                    await api('/api/students', { method: 'POST', body: data });
+                    showToast('Student added successfully', 'success');
+                }
+                closeModal('student-modal');
+                loadStudents();
+            } catch (err) { }
+        }
+
+        async function deleteStudent(id, name) {
+            if (!confirmDelete(name)) return;
+            try {
+                await api(`/api/students/${id}`, { method: 'DELETE' });
+                showToast('Student deleted', 'success');
+                loadStudents();
+            } catch (err) { }
+        }
+
+        loadStudents();
+    </script>
+</body>
+
+</html>

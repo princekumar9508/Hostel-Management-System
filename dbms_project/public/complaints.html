@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub — Complaints</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>📋 <span>Complaint</span> Management</h2>
+                    <p>Submit, track & resolve student complaints</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="openAddComplaint()">+ File Complaint</button>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <span class="filter-chip active" onclick="filterC(this,'')">All</span>
+                <span class="filter-chip" onclick="filterC(this,'Open')">🔵 Open</span>
+                <span class="filter-chip" onclick="filterC(this,'In Progress')">🟡 In Progress</span>
+                <span class="filter-chip" onclick="filterC(this,'Resolved')">🟢 Resolved</span>
+                <span class="filter-chip" onclick="filterC(this,'Closed')">⚫ Closed</span>
+            </div>
+
+            <div class="content-grid-3" id="complaint-list">
+                <div class="loading" style="grid-column:1/-1">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- File Complaint Modal -->
+    <div class="modal-overlay" id="complaint-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>File New Complaint</h3><button class="modal-close"
+                    onclick="closeModal('complaint-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="c-form">
+                    <div class="form-group"><label>Student</label><select class="form-control" id="c-student"
+                            required></select></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Category</label><select class="form-control" id="c-category"
+                                required>
+                                <option value="Maintenance">Maintenance</option>
+                                <option value="Cleanliness">Cleanliness</option>
+                                <option value="Food">Food</option>
+                                <option value="Security">Security</option>
+                                <option value="Noise">Noise</option>
+                                <option value="Other">Other</option>
+                            </select></div>
+                        <div class="form-group"><label>Priority</label><select class="form-control" id="c-priority"
+                                required>
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                                <option value="Critical">Critical</option>
+                            </select></div>
+                    </div>
+                    <div class="form-group"><label>Subject</label><input type="text" class="form-control" id="c-subject"
+                            required placeholder="Brief summary"></div>
+                    <div class="form-group"><label>Description</label><textarea class="form-control" id="c-desc"
+                            rows="3" required placeholder="Detailed description"></textarea></div>
+                </form>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost"
+                    onclick="closeModal('complaint-modal')">Cancel</button><button class="btn btn-primary"
+                    onclick="saveComplaint()">Submit</button></div>
+        </div>
+    </div>
+
+    <!-- Update Status Modal -->
+    <div class="modal-overlay" id="update-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Update Complaint</h3><button class="modal-close" onclick="closeModal('update-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="u-form"><input type="hidden" id="u-id">
+                    <div class="form-group"><label>Status</label><select class="form-control" id="u-status">
+                            <option value="Open">Open</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Closed">Closed</option>
+                        </select></div>
+                    <div class="form-group"><label>Resolution Notes</label><textarea class="form-control"
+                            id="u-resolution" rows="3" placeholder="How was this resolved?"></textarea></div>
+                </form>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost"
+                    onclick="closeModal('update-modal')">Cancel</button><button class="btn btn-primary"
+                    onclick="updateComplaint()">Update</button></div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+    <script>
+        initSidebar('complaints');
+        let cFilter = '';
+
+        function filterC(el, s) {
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            cFilter = s; loadComplaints();
+        }
+
+        const priorityIcons = { Low: '🟢', Medium: '🟡', High: '🟠', Critical: '🔴' };
+        const categoryIcons = { Maintenance: '🔧', Cleanliness: '🧹', Food: '🍽️', Security: '🔒', Noise: '🔊', Other: '📌' };
+
+        async function loadComplaints() {
+            let url = '/api/complaints?';
+            if (cFilter) url += `status=${cFilter}&`;
+            try {
+                const complaints = await api(url);
+                const container = document.getElementById('complaint-list');
+                if (!complaints.length) {
+                    container.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📋</div><p>No complaints found</p></div>';
+                    return;
+                }
+                container.innerHTML = complaints.map(c => `
+          <div class="complaint-card">
+            <div class="complaint-header">
+              <span class="complaint-subject">${categoryIcons[c.category] || ''} ${c.subject}</span>
+              ${getStatusBadge(c.priority)}
+            </div>
+            <div class="complaint-meta">
+              <span>👤 ${c.student_name}</span>
+              <span>🏠 ${c.room_number ? 'Room ' + c.room_number : '—'}</span>
+              <span>📅 ${formatDate(c.filed_date)}</span>
+            </div>
+            <p class="complaint-desc">${c.description}</p>
+            <div class="flex items-center justify-between">
+              ${getStatusBadge(c.status)}
+              ${c.resolved_date ? `<span class="text-muted" style="font-size:11px">Resolved: ${formatDate(c.resolved_date)}</span>` : ''}
+            </div>
+            ${c.resolution ? `<p style="margin-top:8px;padding:8px 12px;background:rgba(16,185,129,0.08);border-radius:8px;font-size:12px;color:var(--accent-green);">✅ ${c.resolution}</p>` : ''}
+            <div class="complaint-actions">
+              <button class="btn btn-ghost btn-sm" onclick="openUpdateModal(${c.id},'${c.status}')">✏️ Update</button>
+              <button class="btn btn-ghost btn-sm" onclick="deleteComplaint(${c.id})">🗑️ Delete</button>
+            </div>
+          </div>
+        `).join('');
+            } catch (err) { }
+        }
+
+        async function openAddComplaint() {
+            const students = await api('/api/students?status=Active');
+            const sel = document.getElementById('c-student');
+            sel.innerHTML = '<option value="">Select Student</option>';
+            students.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.name}</option>`);
+            document.getElementById('c-form').reset();
+            openModal('complaint-modal');
+        }
+
+        async function saveComplaint() {
+            const data = {
+                student_id: +document.getElementById('c-student').value,
+                category: document.getElementById('c-category').value,
+                priority: document.getElementById('c-priority').value,
+                subject: document.getElementById('c-subject').value,
+                description: document.getElementById('c-desc').value
+            };
+            if (!data.student_id || !data.subject || !data.description) { showToast('Fill all fields', 'error'); return; }
+            await api('/api/complaints', { method: 'POST', body: data });
+            showToast('Complaint filed', 'success'); closeModal('complaint-modal'); loadComplaints();
+        }
+
+        function openUpdateModal(id, status) {
+            document.getElementById('u-id').value = id;
+            document.getElementById('u-status').value = status;
+            document.getElementById('u-resolution').value = '';
+            openModal('update-modal');
+        }
+
+        async function updateComplaint() {
+            const id = document.getElementById('u-id').value;
+            await api(`/api/complaints/${id}`, {
+                method: 'PUT', body: {
+                    status: document.getElementById('u-status').value,
+                    resolution: document.getElementById('u-resolution').value
+                }
+            });
+            showToast('Complaint updated', 'success'); closeModal('update-modal'); loadComplaints();
+        }
+
+        async function deleteComplaint(id) {
+            if (!confirm('Delete this complaint?')) return;
+            await api(`/api/complaints/${id}`, { method: 'DELETE' });
+            showToast('Deleted', 'success'); loadComplaints();
+        }
+
+        loadComplaints();
+    </script>
+</body>
+
+</html>

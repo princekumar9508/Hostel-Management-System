@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HostelHub - Modern Hostel Management System Dashboard">
+  <title>HostelHub — Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+          <h2>Welcome to <span>HostelHub</span></h2>
+          <p>Hostel Management System — Overview & Analytics</p>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-green" id="server-status">● Online</span>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-header">
+            <div>
+              <div class="stat-label">Total Students</div>
+              <div class="stat-value" id="stat-students">—</div>
+              <div class="stat-change">Active residents</div>
+            </div>
+            <div class="stat-icon">👨‍🎓</div>
+          </div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-header">
+            <div>
+              <div class="stat-label">Available Rooms</div>
+              <div class="stat-value" id="stat-rooms">—</div>
+              <div class="stat-change" id="stat-rooms-detail">of — total</div>
+            </div>
+            <div class="stat-icon">🏠</div>
+          </div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-header">
+            <div>
+              <div class="stat-label">Revenue Collected</div>
+              <div class="stat-value" id="stat-revenue">—</div>
+              <div class="stat-change" id="stat-pending">Pending: —</div>
+            </div>
+            <div class="stat-icon">💰</div>
+          </div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-header">
+            <div>
+              <div class="stat-label">Open Complaints</div>
+              <div class="stat-value" id="stat-complaints">—</div>
+              <div class="stat-change">Needs attention</div>
+            </div>
+            <div class="stat-icon">📋</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="content-grid mb-2">
+        <div class="glass-card">
+          <div class="card-header">
+            <h3>🎓 Students by Course</h3>
+          </div>
+          <div class="chart-bar-group" id="chart-courses"></div>
+        </div>
+        <div class="glass-card">
+          <div class="card-header">
+            <h3>📊 Occupancy Overview</h3>
+          </div>
+          <div style="text-align:center; margin: 20px 0;">
+            <div style="position:relative; display:inline-block;">
+              <svg width="180" height="180" viewBox="0 0 180 180" id="occupancy-ring">
+                <circle cx="90" cy="90" r="75" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="12"/>
+                <circle cx="90" cy="90" r="75" fill="none" stroke="url(#grad)" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="471" stroke-dashoffset="471"
+                  transform="rotate(-90 90 90)" id="occupancy-arc"/>
+                <defs>
+                  <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#3b82f6"/>
+                    <stop offset="100%" style="stop-color:#8b5cf6"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                <span style="font-size:32px; font-weight:800;" id="occupancy-pct">—</span>
+                <span style="font-size:12px; color:var(--text-muted);">Occupancy</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:center; gap:24px; font-size:12px; color:var(--text-secondary);">
+            <span>📈 Avg Rent: <strong id="stat-avg-rent">—</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fee & Complaint Summary -->
+      <div class="content-grid">
+        <div class="glass-card">
+          <div class="card-header">
+            <h3>💳 Fee Collection by Type</h3>
+          </div>
+          <div class="chart-bar-group" id="chart-fees"></div>
+        </div>
+        <div class="glass-card">
+          <div class="card-header">
+            <h3>🔔 Complaints by Category</h3>
+          </div>
+          <div class="chart-bar-group" id="chart-complaints"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    initSidebar('dashboard');
+
+    const barColors = ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#ef4444'];
+
+    async function loadDashboard() {
+      try {
+        const data = await api('/api/dashboard');
+
+        document.getElementById('stat-students').textContent = data.totalStudents;
+        document.getElementById('stat-rooms').textContent = data.availableRooms;
+        document.getElementById('stat-rooms-detail').textContent = `of ${data.totalRooms} total`;
+        document.getElementById('stat-revenue').textContent = formatCurrency(data.totalRevenue);
+        document.getElementById('stat-pending').textContent = `Pending: ${formatCurrency(data.pendingDues)}`;
+        document.getElementById('stat-complaints').textContent = data.openComplaints;
+        document.getElementById('stat-avg-rent').textContent = formatCurrency(data.avgRent);
+
+        // Occupancy ring
+        const pct = data.occupancyRate;
+        document.getElementById('occupancy-pct').textContent = pct + '%';
+        const arc = document.getElementById('occupancy-arc');
+        const offset = 471 - (471 * pct / 100);
+        setTimeout(() => arc.setAttribute('stroke-dashoffset', offset), 100);
+
+        // Students by course chart
+        const maxStudents = Math.max(...data.studentsByCourse.map(c => c.count), 1);
+        document.getElementById('chart-courses').innerHTML = data.studentsByCourse.map((c, i) => `
+          <div class="chart-bar-item">
+            <div class="chart-bar-label">
+              <span class="name">${c.course}</span>
+              <span class="value">${c.count}</span>
+            </div>
+            <div class="chart-bar-track">
+              <div class="chart-bar-fill" style="width:${(c.count/maxStudents)*100}%; background:${barColors[i % barColors.length]}"></div>
+            </div>
+          </div>
+        `).join('');
+
+        // Fee by type chart
+        const maxFee = Math.max(...data.feeByType.map(f => f.collected + f.pending), 1);
+        document.getElementById('chart-fees').innerHTML = data.feeByType.map((f, i) => `
+          <div class="chart-bar-item">
+            <div class="chart-bar-label">
+              <span class="name">${f.fee_type}</span>
+              <span class="value">${formatCurrency(f.collected)} / ${formatCurrency(f.collected + f.pending)}</span>
+            </div>
+            <div class="chart-bar-track">
+              <div class="chart-bar-fill" style="width:${((f.collected)/(f.collected+f.pending||1))*100}%; background:${barColors[i % barColors.length]}"></div>
+            </div>
+          </div>
+        `).join('');
+
+        // Complaints by category
+        const maxComp = Math.max(...data.complaintsByCategory.map(c => c.count), 1);
+        document.getElementById('chart-complaints').innerHTML = data.complaintsByCategory.map((c, i) => `
+          <div class="chart-bar-item">
+            <div class="chart-bar-label">
+              <span class="name">${c.category}</span>
+              <span class="value">${c.count}</span>
+            </div>
+            <div class="chart-bar-track">
+              <div class="chart-bar-fill" style="width:${(c.count/maxComp)*100}%; background:${barColors[i % barColors.length]}"></div>
+            </div>
+          </div>
+        `).join('');
+
+      } catch (err) {
+        console.error('Dashboard load error:', err);
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

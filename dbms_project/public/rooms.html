@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="HostelHub - Room Management">
+    <title>HostelHub — Rooms</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+                    <h2>🏠 <span>Room</span> Management</h2>
+                    <p>Manage rooms, allocations & occupancy</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="openAddRoomModal()">+ Add Room</button>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="filter-bar">
+                <span class="filter-chip active" onclick="filterRooms(this, '')">All</span>
+                <span class="filter-chip" onclick="filterRooms(this, 'Available')">Available</span>
+                <span class="filter-chip" onclick="filterRooms(this, 'Full')">Full</span>
+                <span class="filter-chip" onclick="filterRooms(this, 'Maintenance')">Maintenance</span>
+                <span style="margin-left:auto;"></span>
+                <select class="form-control" id="hostel-filter" style="max-width:200px;" onchange="loadRooms()">
+                    <option value="">All Hostels</option>
+                </select>
+            </div>
+
+            <!-- Room Cards Grid -->
+            <div class="room-grid" id="room-grid">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add/Edit Room Modal -->
+    <div class="modal-overlay" id="room-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="room-modal-title">Add New Room</h3>
+                <button class="modal-close" onclick="closeModal('room-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="room-form">
+                    <input type="hidden" id="r-edit-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Room Number</label>
+                            <input type="text" class="form-control" id="r-number" required placeholder="e.g. 301">
+                        </div>
+                        <div class="form-group">
+                            <label>Hostel</label>
+                            <select class="form-control" id="r-hostel" required></select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Room Type</label>
+                            <select class="form-control" id="r-type" required>
+                                <option value="Single">Single</option>
+                                <option value="Double">Double</option>
+                                <option value="Triple">Triple</option>
+                                <option value="Dormitory">Dormitory</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Capacity</label>
+                            <input type="number" class="form-control" id="r-capacity" min="1" max="10" required
+                                placeholder="1-10">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Floor</label>
+                            <input type="number" class="form-control" id="r-floor" min="1" required
+                                placeholder="e.g. 1">
+                        </div>
+                        <div class="form-group">
+                            <label>Rent per Month (₹)</label>
+                            <input type="number" class="form-control" id="r-rent" min="1000" required
+                                placeholder="e.g. 5000">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>AC</label>
+                            <select class="form-control" id="r-ac">
+                                <option value="0">No AC</option>
+                                <option value="1">AC Available</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>WiFi</label>
+                            <select class="form-control" id="r-wifi">
+                                <option value="1">WiFi Available</option>
+                                <option value="0">No WiFi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" id="r-status-group" style="display:none;">
+                        <label>Status</label>
+                        <select class="form-control" id="r-status">
+                            <option value="Available">Available</option>
+                            <option value="Full">Full</option>
+                            <option value="Maintenance">Maintenance</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('room-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveRoom()">Save Room</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+    <script>
+        initSidebar('rooms');
+
+        let currentRoomFilter = '';
+
+        function filterRooms(el, status) {
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            currentRoomFilter = status;
+            loadRooms();
+        }
+
+        async function loadHostels() {
+            try {
+                const hostels = await api('/api/hostels');
+                const filterSelect = document.getElementById('hostel-filter');
+                const formSelect = document.getElementById('r-hostel');
+                formSelect.innerHTML = '';
+                hostels.forEach(h => {
+                    filterSelect.innerHTML += `<option value="${h.id}">${h.name}</option>`;
+                    formSelect.innerHTML += `<option value="${h.id}">${h.name}</option>`;
+                });
+            } catch (err) { }
+        }
+
+        async function loadRooms() {
+            const hostelId = document.getElementById('hostel-filter').value;
+            let url = '/api/rooms?';
+            if (currentRoomFilter) url += `status=${currentRoomFilter}&`;
+            if (hostelId) url += `hostel_id=${hostelId}&`;
+
+            try {
+                const rooms = await api(url);
+                const grid = document.getElementById('room-grid');
+
+                if (rooms.length === 0) {
+                    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">🏠</div><p>No rooms found</p></div>';
+                    return;
+                }
+
+                grid.innerHTML = rooms.map(r => {
+                    const pct = r.capacity > 0 ? (r.current_occupancy / r.capacity) * 100 : 0;
+                    const fillClass = pct >= 90 ? 'high' : pct >= 50 ? 'medium' : 'low';
+                    return `
+            <div class="room-card">
+              <div class="room-card-header">
+                <div>
+                  <div class="room-number">Room ${r.room_number}</div>
+                  <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${r.hostel_name}</div>
+                </div>
+                ${getStatusBadge(r.status)}
+              </div>
+              <div class="room-card-details">
+                <div class="room-card-detail">
+                  <span class="detail-label">Type</span>
+                  <span class="detail-value">${r.room_type}</span>
+                </div>
+                <div class="room-card-detail">
+                  <span class="detail-label">Floor</span>
+                  <span class="detail-value">${r.floor}</span>
+                </div>
+                <div class="room-card-detail">
+                  <span class="detail-label">Occupancy</span>
+                  <span class="detail-value">${r.current_occupancy} / ${r.capacity}</span>
+                </div>
+                <div class="room-card-detail">
+                  <span class="detail-label">Rent</span>
+                  <span class="detail-value">${formatCurrency(r.rent_per_month)}/mo</span>
+                </div>
+              </div>
+              <div class="occupancy-bar">
+                <div class="occupancy-fill ${fillClass}" style="width:${pct}%"></div>
+              </div>
+              <div class="room-amenities">
+                <span class="amenity ${r.has_ac ? 'available' : ''}">❄️ ${r.has_ac ? 'AC' : 'No AC'}</span>
+                <span class="amenity ${r.has_wifi ? 'available' : ''}">📶 ${r.has_wifi ? 'WiFi' : 'No WiFi'}</span>
+                <span class="amenity">${r.available_beds} beds free</span>
+              </div>
+              <div class="room-card-actions">
+                <button class="btn btn-ghost btn-sm" onclick="editRoom(${JSON.stringify(r).replace(/"/g, '&quot;')})">✏️ Edit</button>
+                <button class="btn btn-ghost btn-sm" onclick="deleteRoom(${r.id}, '${r.room_number}')">🗑️ Delete</button>
+              </div>
+            </div>
+          `;
+                }).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function openAddRoomModal() {
+            document.getElementById('room-modal-title').textContent = 'Add New Room';
+            document.getElementById('room-form').reset();
+            document.getElementById('r-edit-id').value = '';
+            document.getElementById('r-status-group').style.display = 'none';
+            openModal('room-modal');
+        }
+
+        function editRoom(room) {
+            document.getElementById('room-modal-title').textContent = 'Edit Room';
+            document.getElementById('r-edit-id').value = room.id;
+            document.getElementById('r-number').value = room.room_number;
+            document.getElementById('r-type').value = room.room_type;
+            document.getElementById('r-capacity').value = room.capacity;
+            document.getElementById('r-floor').value = room.floor;
+            document.getElementById('r-rent').value = room.rent_per_month;
+            document.getElementById('r-ac').value = room.has_ac;
+            document.getElementById('r-wifi').value = room.has_wifi;
+            document.getElementById('r-status').value = room.status;
+            document.getElementById('r-status-group').style.display = 'block';
+            openModal('room-modal');
+        }
+
+        async function saveRoom() {
+            const id = document.getElementById('r-edit-id').value;
+            const data = {
+                room_number: document.getElementById('r-number').value,
+                hostel_id: parseInt(document.getElementById('r-hostel').value),
+                room_type: document.getElementById('r-type').value,
+                capacity: parseInt(document.getElementById('r-capacity').value),
+                floor: parseInt(document.getElementById('r-floor').value),
+                has_ac: parseInt(document.getElementById('r-ac').value),
+                has_wifi: parseInt(document.getElementById('r-wifi').value),
+                rent_per_month: parseFloat(document.getElementById('r-rent').value),
+            };
+
+            if (id) data.status = document.getElementById('r-status').value;
+
+            try {
+                if (id) {
+                    await api(`/api/rooms/${id}`, { method: 'PUT', body: data });
+                    showToast('Room updated successfully', 'success');
+                } else {
+                    await api('/api/rooms', { method: 'POST', body: data });
+                    showToast('Room added successfully', 'success');
+                }
+                closeModal('room-modal');
+                loadRooms();
+            } catch (err) { }
+        }
+
+        async function deleteRoom(id, number) {
+            if (!confirmDelete(`Room ${number}`)) return;
+            try {
+                await api(`/api/rooms/${id}`, { method: 'DELETE' });
+                showToast('Room deleted', 'success');
+                loadRooms();
+            } catch (err) { }
+        }
+
+        loadHostels().then(loadRooms);
+    </script>
+</body>
+
+</html>
